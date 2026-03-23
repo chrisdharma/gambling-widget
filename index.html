@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multimodal Behavioral Space Simulation - Michigan ISR</title>
+    <style>
+        :root {
+            --bg-light: #f8f9fa;
+            --panel-bg: #ffffff;
+            --text-main: #2b2b2b;
+            --text-secondary: #6c757d;
+            --accent-blue: #0d6efd;
+            --green-whale: #198754;   
+            --red-maniac: #dc3545;    
+            --orange-anxious: #fd7e14; 
+            --normal-state: #6c757d;  
+            --border: #dee2e6;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-light);
+            color: var(--text-main);
+            height: 100vh; /* STRICTLY 100% height */
+            overflow: hidden; /* Prevent any page scrolling */
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            padding: 10px 20px; /* Tightened padding */
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            z-index: 10;
+        }
+
+        h1 { margin: 0; font-size: 1.3rem; font-weight: 700; color: var(--text-main); }
+        .sub-title { font-size: 0.85rem; color: var(--text-secondary); margin-top: 3px;}
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            padding: 15px; /* Tightened padding */
+            gap: 15px; /* Tightened gap */
+            min-height: 0; /* Critical to prevent flex items from overflowing */
+        }
+
+        /* --- Parameter Space Area --- */
+        .graph-panel {
+            flex: 3;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border);
+            min-height: 0; /* Allows graph to shrink to fit the page */
+        }
+
+        .graph-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .graph-title { font-weight: 700; font-size: 1rem; color: var(--text-main); }
+        .data-point { color: var(--text-secondary); font-family: monospace; font-size: 0.9rem; background: #e9ecef; padding: 3px 6px; border-radius: 4px;}
+
+        .svg-container {
+            flex: 1;
+            background-color: #ffffff;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            position: relative;
+            min-height: 0; 
+        }
+
+        svg { width: 100%; height: 100%; display: block; }
+
+        .axis-label { fill: #495057; font-size: 12px; font-weight: 600; }
+        .quadrant-label { fill: #adb5bd; font-size: 24px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; pointer-events: none; opacity: 0.4; }
+        .median-line { stroke: #adb5bd; stroke-width: 2; stroke-dasharray: 6,6; }
+        
+        #playerDot { stroke: #343a40; stroke-width: 2; }
+        #playerDotPulse { pointer-events: none; opacity: 0; }
+
+        /* --- Control Panel Area --- */
+        .control-panel {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 15px; /* Tightened gap */
+            min-width: 280px; 
+        }
+
+        .controls-card {
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            padding: 15px; /* Tightened padding */
+            border: 1px solid var(--border);
+        }
+
+        .section-title { color: var(--text-main); font-weight: 700; font-size: 0.95rem; margin-bottom: 10px; border-bottom: 2px solid var(--bg-light); padding-bottom: 5px; }
+
+        .slider-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+        .slider-group:last-child { margin-bottom: 0; }
+        .slider-label-row { display: flex; justify-content: space-between; color: var(--text-main); font-size: 0.85rem; font-weight: 500; }
+        .slider-val { color: var(--accent-blue); font-family: monospace; font-weight: bold;}
+        
+        input[type=range] { width: 100%; margin: 0; -webkit-appearance: none; background: transparent; }
+        input[type=range]:focus { outline: none; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 6px; cursor: pointer; background: #e9ecef; border-radius: 3px; border: 1px solid #ced4da; }
+        input[type=range]::-webkit-slider-thumb { border: 2px solid #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); height: 16px; width: 16px; border-radius: 50%; background: var(--accent-blue); cursor: pointer; -webkit-appearance: none; margin-top: -6px; }
+
+        .state-cards-container { display: flex; flex-direction: column; gap: 15px; flex: 1; }
+        
+        .state-card {
+            flex: 1;
+            background-color: var(--panel-bg);
+            border: 2px solid var(--border);
+            border-left-width: 8px; 
+            padding: 15px; /* Tightened padding */
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            transition: all 0.3s ease;
+            min-height: 0;
+        }
+
+        .card-meta { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-secondary); margin-bottom: 5px; font-weight: 600;}
+        .card-value { font-size: 1.3rem; font-weight: 800; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.5; }
+            100% { transform: scale(4); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Multimodal Behavioral Space Simulation</h1>
+        <div class="sub-title">Decoupling Baseline Persona from Dynamic Interactive State</div>
+    </header>
+
+    <div class="main-container">
+        <div class="graph-panel">
+            <div class="graph-title-row">
+                <div class="graph-title">Parameter Space Matrix (2x2)</div>
+                <div class="data-point">Coordinates: <span id="coordReadout">(0.50, 0.50)</span></div>
+            </div>
+            <div class="svg-container">
+                <svg viewBox="0 0 1000 1000" preserveAspectRatio="none">
+                    <text x="250" y="750" class="quadrant-label">GRINDER</text> 
+                    <text x="250" y="250" class="quadrant-label">SYSTEM PLAYER</text>
+                    <text x="750" y="750" class="quadrant-label">COMPULSIVE</text>
+                    <text x="750" y="250" class="quadrant-label">ACTION JUNKIE</text>
+
+                    <line x1="500" y1="0" x2="500" y2="1000" class="median-line" />
+                    <line x1="0" y1="500" x2="1000" y2="500" class="median-line" />
+                    
+                    <text x="500" y="980" class="axis-label" text-anchor="middle">Low &#8592; Impulsivity (I) &#8594; High</text>
+                    <text x="20" y="500" class="axis-label" transform="rotate(-90 20 500)" text-anchor="middle">Low &#8592; Overconfidence (O) &#8594; High</text>
+                    
+                    <circle id="playerDotPulse" cx="500" cy="500" r="12" fill="none"/>
+                    <circle id="playerDot" cx="500" cy="500" r="10" fill="#0d6efd"/>
+                </svg>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <div class="controls-card">
+                <div class="section-title">Baseline Parameters (Input)</div>
+                <div class="slider-group">
+                    <div class="slider-label-row"><span>Impulsivity (I)</span><span class="slider-val" id="iReadout">0.50</span></div>
+                    <input type="range" id="iSlider" min="0" max="100" value="50">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-label-row"><span>Overconfidence (O)</span><span class="slider-val" id="oReadout">0.50</span></div>
+                    <input type="range" id="oSlider" min="0" max="100" value="50">
+                </div>
+            </div>
+
+            <div class="controls-card">
+                <div class="section-title">External Environment</div>
+                <div class="slider-group">
+                    <div class="slider-label-row"><span>Opponent Table Pressure</span><span class="slider-val" id="pReadout">0.50</span></div>
+                    <input type="range" id="pSlider" min="0" max="100" value="50">
+                </div>
+            </div>
+
+            <div class="state-cards-container">
+                <div class="state-card" id="personaCard">
+                    <div class="card-meta">Baseline Persona</div>
+                    <div class="card-value" id="personaValue" style="color: var(--text-main);">Action Junkie</div>
+                </div>
+                <div class="state-card" id="stateCard">
+                    <div class="card-meta">Current Dynamic State</div>
+                    <div class="card-value" id="stateValue">NORMAL</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const iSlider = document.getElementById('iSlider');
+        const oSlider = document.getElementById('oSlider');
+        const pSlider = document.getElementById('pSlider');
+        
+        const iReadout = document.getElementById('iReadout');
+        const oReadout = document.getElementById('oReadout');
+        const pReadout = document.getElementById('pReadout');
+        const coordReadout = document.getElementById('coordReadout');
+        
+        const playerDot = document.getElementById('playerDot');
+        const playerDotPulse = document.getElementById('playerDotPulse');
+        
+        const personaCard = document.getElementById('personaCard');
+        const personaValue = document.getElementById('personaValue');
+        const stateCard = document.getElementById('stateCard');
+        const stateValue = document.getElementById('stateValue');
+
+        const stateColors = {
+            normal: 'var(--normal-state)',
+            maniac: 'var(--red-maniac)',
+            anxious: 'var(--orange-anxious)',
+            whale: 'var(--green-whale)'
+        };
+
+        function updateSimulation() {
+            const iNorm = iSlider.value / 100;
+            const oNorm = oSlider.value / 100;
+            const pNorm = pSlider.value / 100;
+
+            iReadout.innerText = iNorm.toFixed(2);
+            oReadout.innerText = oNorm.toFixed(2);
+            pReadout.innerText = pNorm.toFixed(2);
+            coordReadout.innerText = `(${iNorm.toFixed(2)}, ${oNorm.toFixed(2)})`;
+
+            const svgX = iNorm * 1000;
+            const svgY = (1 - oNorm) * 1000;
+            
+            playerDot.setAttribute('cx', svgX);
+            playerDot.setAttribute('cy', svgY);
+            playerDotPulse.setAttribute('cx', svgX);
+            playerDotPulse.setAttribute('cy', svgY);
+
+            let persona = "System Player"; 
+            if (iNorm >= 0.5 && oNorm >= 0.5) persona = "Action Junkie"; 
+            else if (iNorm >= 0.5 && oNorm < 0.5) persona = "Compulsive"; 
+            else if (iNorm < 0.5 && oNorm < 0.5) persona = "Grinder"; 
+
+            personaValue.innerText = persona;
+            personaCard.style.borderLeftColor = 'var(--accent-blue)';
+
+            let state = "NORMAL";
+            let stateColor = stateColors.normal;
+
+            if (pNorm > 0.7) {
+                if (iNorm >= 0.5) { state = "MANIAC"; stateColor = stateColors.maniac; }
+                else { state = "ANXIOUS"; stateColor = stateColors.anxious; }
+            } else if (pNorm < 0.3 && oNorm >= 0.7) {
+                state = "WHALE"; stateColor = stateColors.whale;
+            }
+
+            stateValue.innerText = state;
+            stateCard.style.borderLeftColor = stateColor;
+            stateValue.style.color = stateColor;
+            
+            playerDot.setAttribute('fill', (state === "NORMAL") ? 'var(--accent-blue)' : stateColor);
+            
+            if (state !== "NORMAL") {
+                playerDotPulse.setAttribute('fill', stateColor);
+                playerDotPulse.style.animation = 'pulse 1.2s infinite ease-out';
+                playerDotPulse.style.transformOrigin = `${svgX}px ${svgY}px`;
+            } else {
+                playerDotPulse.style.animation = 'none';
+            }
+        }
+
+        [iSlider, oSlider, pSlider].forEach(slider => {
+            slider.addEventListener('input', updateSimulation);
+        });
+
+        updateSimulation();
+    </script>
+</body>
+</html>
